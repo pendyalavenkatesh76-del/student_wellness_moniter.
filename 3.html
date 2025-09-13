@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Student Wellness Monitor</title>
+<style>
+:root{
+  --bg:#0f1724;
+  --card:#0b1320;
+  --accent:#6ee7b7;
+  --muted:#94a3b8;
+  --danger:#fb7185;
+  --glass:rgba(255,255,255,0.03);
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:linear-gradient(180deg,#061022 0%, #0f1a2b 100%);color:#e6eef8}
+.container{max-width:960px;margin:28px auto;padding:22px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:14px;box-shadow:0 8px 30px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.03)}
+.header{display:flex;align-items:center;gap:16px}
+.logo{width:52px;height:52px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#60a5fa);display:flex;align-items:center;justify-content:center;font-weight:700;color:#06202a}
+.title{font-size:20px;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:18px}
+.card{background:var(--card);padding:16px;border-radius:12px;border:1px solid var(--glass)}
+.controls{display:flex;flex-direction:column;gap:12px}
+.mood-row{display:flex;gap:8px;flex-wrap:wrap}
+.mood-btn{flex:1;padding:10px 12px;border-radius:10px;border:none;background:rgba(255,255,255,0.03);color:inherit;font-weight:600;cursor:pointer;transition:transform .12s}
+.mood-btn:active{transform:scale(.98)}
+.journal{width:100%;min-height:86px;padding:10px;border-radius:10px;background:transparent;border:1px dashed rgba(255,255,255,0.04);color:inherit;resize:vertical}
+.row{display:flex;gap:8px;align-items:center}
+.small{font-size:13px;color:var(--muted)}
+.save{background:linear-gradient(90deg,var(--accent),#60a5fa);border:none;padding:10px 14px;border-radius:10px;color:#042025;font-weight:700;cursor:pointer}
+.list{max-height:300px;overflow:auto;margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.entry{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent)}
+.badge{padding:6px 8px;border-radius:8px;font-weight:700}
+.pos{background:linear-gradient(90deg,#1ec89f,#60a5fa);color:#042025}
+.neg{background:linear-gradient(90deg,#fb7185,#f97316);color:#fff}
+.neu{background:linear-gradient(90deg,#94a3b8,#64748b);color:#071122}
+.canvas-wrap{height:220px;padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);display:flex;flex-direction:column;gap:10px}
+.svg-graph{width:100%;height:140px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border-radius:8px;padding:8px}
+.reco{padding:12px;border-radius:10px;background:linear-gradient(90deg,rgba(255,255,255,0.01),transparent)}
+.empty{opacity:.7;color:var(--muted);text-align:center;padding:18px;border-radius:10px;background:rgba(255,255,255,0.01)}
+.footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--muted);font-size:13px}
+@media (max-width:880px){
+  .grid{grid-template-columns:1fr;gap:12px}
+  .header{gap:10px}
+  .logo{width:44px;height:44px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">SW</div>
+    <div>
+      <div class="title">Student Wellness Monitor</div>
+      <div class="small">Daily mood check-ins, quick sentiment insight and trends</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <div class="controls">
+        <div class="small">How are you feeling right now?</div>
+        <div class="mood-row" id="moodButtons"></div>
+        <textarea id="journal" class="journal" placeholder="Write a short note about your day or how you feel..."></textarea>
+        <div class="row">
+          <input id="tag" placeholder="Optional tag (class, exam, personal)" style="flex:1;padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.03);color:inherit" />
+          <button class="save" id="saveBtn">Save Check-in</button>
+        </div>
+        <div class="small">Recent entries</div>
+        <div class="list" id="entries"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="canvas-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="small">Wellness trend (last 14 entries)</div>
+          <div class="small" id="avgSent">Avg mood: —</div>
+        </div>
+        <div class="svg-graph" id="graphArea"></div>
+        <div class="reco" id="recommendation"></div>
+        <div class="footer">
+          <div>Saved locally</div>
+          <div id="lastDate">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const moods=[
+  {id:'very_happy',label:'😊 Very good',val:5},
+  {id:'happy',label:'🙂 Good',val:4},
+  {id:'okay',label:'😐 Okay',val:3},
+  {id:'sad',label:'☹ Low',val:2},
+  {id:'very_sad',label:'😢 Very low',val:1}
+];
+const posWords=['good','happy','great','relaxed','calm','productive','energetic','positive','excited','hopeful','joy','content'];
+const negWords=['sad','anxious','stressed','tired','depressed','angry','worried','overwhelmed','lonely','panic','bored'];
+const moodButtons=document.getElementById('moodButtons');
+const journal=document.getElementById('journal');
+const saveBtn=document.getElementById('saveBtn');
+const entriesEl=document.getElementById('entries');
+const graphArea=document.getElementById('graphArea');
+const recommendation=document.getElementById('recommendation');
+const avgSent=document.getElementById('avgSent');
+const lastDate=document.getElementById('lastDate');
+let selectedMood=null;
+function renderMoodButtons(){
+  moods.forEach(m=>{
+    const b=document.createElement('button');
+    b.className='mood-btn';
+    b.textContent=m.label;
+    b.onclick=()=>{selectedMood=m;Array.from(moodButtons.children).forEach(x=>x.style.outline='');b.style.outline='3px solid rgba(110,231,183,0.12)';};
+    moodButtons.appendChild(b);
+  });
+}
+function analyzeSent(text){
+  const t=text.toLowerCase();
+  let score=0;
+  posWords.forEach(w=>{if(t.includes(w))score+=1});
+  negWords.forEach(w=>{if(t.includes(w))score-=1});
+  const polarity=Math.max(-1,Math.min(1,score/4));
+  return polarity;
+}
+function loadEntries(){
+  try{
+    const raw=localStorage.getItem('sw_entries');
+    return raw?JSON.parse(raw):[];
+  }catch(e){return[]}
+}
+function saveEntries(list){
+  localStorage.setItem('sw_entries',JSON.stringify(list));
+}
+function addEntry(obj){
+  const list=loadEntries();
+  list.unshift(obj);
+  if(list.length>50)list.length=50;
+  saveEntries(list);
+  refresh();
+}
+function deleteEntry(idx){
+  const list=loadEntries();
+  list.splice(idx,1);
+  saveEntries(list);
+  refresh();
+}
+function refresh(){
+  const list=loadEntries();
+  entriesEl.innerHTML='';
+  if(list.length===0){
+    entriesEl.innerHTML='<div class="empty">No entries yet. Add your first check-in.</div>';
+    graphArea.innerHTML='';
+    recommendation.textContent='No recommendation yet';
+    avgSent.textContent='Avg mood: —';
+    lastDate.textContent='—';
+    return;
+  }
+  list.forEach((e,i)=>{
+    const div=document.createElement('div');
+    div.className='entry';
+    const left=document.createElement('div');
+    left.style.display='flex';
+    left.style.flexDirection='column';
+    left.style.gap='6px';
+    const top=document.createElement('div');
+    top.style.display='flex';
+    top.style.gap='8px';
+    top.style.alignItems='center';
+    const mood=document.createElement('div');
+    mood.className='badge';
+    mood.textContent=e.mood.label;
+    if(e.mood.val>=4)mood.classList.add('pos');
+    else if(e.mood.val===3)mood.classList.add('neu');
+    else mood.classList.add('neg');
+    const time=document.createElement('div');
+    time.style.fontSize='12px';
+    time.style.color='var(--muted)';
+    time.textContent=new Date(e.date).toLocaleString();
+    top.appendChild(mood);
+    top.appendChild(time);
+    const note=document.createElement('div');
+    note.style.fontSize='14px';
+    note.style.color='#e6eef8';
+    note.textContent=e.note||e.tag||'No note';
+    left.appendChild(top);
+    left.appendChild(note);
+    const actions=document.createElement('div');
+    actions.style.display='flex';
+    actions.style.flexDirection='column';
+    actions.style.alignItems='flex-end';
+    actions.style.gap='6px';
+    const score=document.createElement('div');
+    score.className='small';
+    score.textContent=(e.sent*100|0)+'%';
+    const del=document.createElement('button');
+    del.textContent='Delete';
+    del.style.padding='6px 8px';
+    del.style.borderRadius='8px';
+    del.style.border='none';
+    del.style.background='transparent';
+    del.style.color='var(--muted)';
+    del.style.cursor='pointer';
+    del.onclick=()=>deleteEntry(i);
+    actions.appendChild(score);
+    actions.appendChild(del);
+    div.appendChild(left);
+    div.appendChild(actions);
+    entriesEl.appendChild(div);
+  });
+  renderGraph(list.slice(0,14));
+  computeRecommendation(list);
+  lastDate.textContent=new Date(list[0].date).toLocaleString();
+}
+function renderGraph(data){
+  const w=graphArea.clientWidth-16;
+  const h=120;
+  const pad=20;
+  const points=data.map((d,idx)=>{
+    const x=pad + (w-2*pad) * (idx/(data.length-1 || 1));
+    const y=pad + (h-2*pad) * (1 - ((d.mood.val-1)/4));
+    return {x,y};
+  }).reverse();
+  let svg=<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%">;
+  svg+=<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ee7b7" stop-opacity="0.25"/><stop offset="1" stop-color="#60a5fa" stop-opacity="0"/></linearGradient></defs>;
+  if(points.length>1){
+    const path='M '+points.map((p,i)=>${p.x.toFixed(1)} ${p.y.toFixed(1)}).join(' L ');
+    svg+=<path d="${path}" fill="none" stroke="#60a5fa" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>;
+    const areaPath=path + ` L ${points[points.length-1].x} ${h} L ${points[0].x} ${h} Z`;
+    svg+=<path d="${areaPath}" fill="url(#g)" opacity="0.9"/>;
+    points.forEach(p=>{svg+=<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#e6eef8" />});
+  } else if(points.length===1){
+    const p=points[0];
+    svg+=<circle cx="${p.x}" cy="${p.y}" r="4" fill="#e6eef8" />;
+  }
+  svg+=</svg>;
+  graphArea.innerHTML=svg;
+}
+function computeRecommendation(list){
+  const sample=list.slice(0,14);
+  const avgMood= Math.round((sample.reduce((s,i)=>s+i.mood.val,0)/sample.length)*100)/100;
+  const avgSentiment= sample.reduce((s,i)=>s+i.sent,0)/sample.length;
+  avgSent.textContent='Avg mood: '+avgMood.toFixed(2);
+  if(avgMood>=4.2){
+    recommendation.innerHTML='<strong>Keep it up</strong><div class="small">You are doing well. Keep routines like sleep, exercise and social breaks.</div>';
+  } else if(avgMood>=3.4){
+    recommendation.innerHTML='<strong>Stable</strong><div class="small">Some fluctuations. Try short breathing exercises and track triggers.</div>';
+  } else if(avgMood>=2.4){
+    recommendation.innerHTML='<strong>Low wellbeing</strong><div class="small">Consider sharing with a friend, counselor, or trying structured relaxation.</div>';
+  } else {
+    recommendation.innerHTML='<strong>Seek support</strong><div class="small">If feelings persist, reach out to campus mental health services or a trusted person.</div>';
+  }
+}
+saveBtn.addEventListener('click',()=>{
+  if(!selectedMood)return alert('Please select a mood');
+  const note=journal.value.trim();
+  const tag=document.getElementById('tag').value.trim();
+  const sent=analyzeSent(note);
+  const obj={date:new Date().toISOString(),mood:selectedMood,note,tag,sent};
+  addEntry(obj);
+  journal.value='';
+  document.getElementById('tag').value='';
+  selectedMood=null;
+  Array.from(moodButtons.children).forEach(x=>x.style.outline='');
+});
+renderMoodButtons();
+refresh();
+</script>
+</body>
+</html>
